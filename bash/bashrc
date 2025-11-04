@@ -38,10 +38,95 @@ PROMPT_COMMAND='history -a'
 # make less more friendly for non-text input files, see lesspipe(1)
 [ -x /usr/bin/lesspipe ] && eval "$(SHELL=/bin/sh lesspipe)"
 
+M_END='\[\e[0m\]'
+
+function apply_style {
+    echo $1$2$M_END
+}
+
+function sgr24 {
+    echo "2;$1;$2;$3"
+}
+
+function sgr8 {
+    echo "5;$1"
+}
+
+function random_space {
+    local color_codes=("123" "214" "135" "33" "247" "229" "99" "198")
+    local names=("plaza" "yard" "bench" "nook" "alcove" "balcony" "lawn" "steps")
+    local count=${#color_codes[@]}
+    local i=$(($RANDOM % $count))
+    PLACE_COLOR=${color_codes[$i]}
+    PLACE_NAME=${names[$i]}
+}
+random_space
+
+function space_and_style {
+    local __C='\[\e[38;'$(sgr8 $PLACE_COLOR)'m\]'
+    apply_style $__C $PLACE_NAME
+}
+
+function smiley_ok {
+    local __C='\[\e[38;'$(sgr24 135 245 122)'m\]' #86f57a
+    apply_style $__C $1
+}
+
+function smiley_maybe {
+    local __C='\[\e[38;'$(sgr24 247 223 84)'m\]' #f7df54
+    apply_style $__C $1
+}
+
+function smiley_bad {
+    local __C='\[\e[1;38;'$(sgr24 250 117 115)'m\]' #fa7573
+    apply_style $__C $1
+}
+
+function smiley_kill {
+    local __C='\[\e[1;5;38;'$(sgr24 220 20 20)'m\]' #941e1c
+    apply_style $__C $1
+}
+
+# :) if return value is 0 or SIGSTP
+# :S if command not found
+# :( if return value otherwise
+# and >:C for ^C
+function last_cmd_status_smiley {
+    echo '$( x=$? ; if ((x > 0)) ; then if ((x == 127)) ; then echo "'$(smiley_maybe ':S')'" ; else if ((x == 130)) ; then echo "'$(smiley_kill '>:C')'" ; else if ((x == 148)) ; then echo "'$(smiley_ok ':)')'" ; else echo "'$(smiley_bad ':( $x')'" ; fi ; fi ; fi ; else echo "'$(smiley_ok ':)')'" ; fi)'
+}
+
+function basename_style {
+    local __C='\[\e[1;38;'$(sgr24 20 120 220)'m\]' #1478dc
+    apply_style $__C $1
+}
+
+function cwd_style {
+    local __C='\[\e[38;'$(sgr24 120 120 120)'m\]' #787878
+    apply_style $__C $1
+}
+
+function jobs_indicator_style {
+    local __C='\[\e[1;38;'$(sgr24 250 150 0)'m\]' #fa9600
+    apply_style $__C $1
+}
+
+function jobs_status {
+    echo '$(if [[ \j -gt 0 ]]; then echo "'$(jobs_indicator_style kk)'" ; else echo kk; fi)'
+}
+
+function prompt_style {
+    local __C='\[\e[38;'$(sgr24 250 200 180)'m\]' #fac8b4
+    apply_style $__C $1
+}
+
+function PS1_prompt {
+    echo "[$(last_cmd_status_smiley)]"' '"$(jobs_status)"'orange@\h:'"$(space_and_style)"' - '"$(basename_style '\W')"' '"$(cwd_style \(\\w\))"'\n'"$(prompt_style \\$)"' '
+}
+
 # Prompt customized by https://bash-prompt-generator.org/
 color_prompt=yes
 if [ "$color_prompt" = yes ]; then
-    PS1='\[\e[2m\]\u@\h:\[\e[0;38;5;25;1m\]\W\[\e[0m\][$?]\$ '
+    PS1="$(PS1_prompt)"
 else
     PS1='\[\e[2m\]\u@\h:\[\e[0;1m\]\W\[\e[0m\][$?]\$ '
 fi
@@ -89,3 +174,9 @@ else
 fi
 
 export EDITOR="$VISUAL"
+
+export PATH=$HOME/.local/bin:$PATH
+
+egrepr() {
+    egrep "$1" * -r
+}
